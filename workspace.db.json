@@ -1,0 +1,129 @@
+{
+  "folders": [
+    {
+      "id": "f9c1c803-66cb-4051-9075-e24e8ffddac4",
+      "parent_id": null,
+      "name": "Brand",
+      "description": "Default Brand folder",
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "id": "45f66b6e-6645-489e-85e7-fb53cbc8d0cb",
+      "parent_id": null,
+      "name": "Assets",
+      "description": "Default Assets folder",
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "id": "8f96cc76-4743-416c-a01c-cb9b05d68f22",
+      "parent_id": null,
+      "name": "Knowledge",
+      "description": "Default Knowledge folder",
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "id": "e70af847-44e8-4040-9810-1a40c84c36ec",
+      "parent_id": null,
+      "name": "Templates",
+      "description": "Default Templates folder",
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "id": "af86323f-aa11-4338-9cdf-f652f965ba76",
+      "parent_id": null,
+      "name": "Generated",
+      "description": "Default Generated folder",
+      "created_at": "2026-07-02T10:59:22.007Z"
+    }
+  ],
+  "files": [
+    {
+      "id": "f4470514-ec70-4b67-a55a-8fad88ec724a",
+      "folder_id": "f9c1c803-66cb-4051-9075-e24e8ffddac4",
+      "title": "Brand Guideline",
+      "type": "pdf",
+      "storage_path": "/assets/brand-guideline.pdf",
+      "summary": "The main brand guideline document detailing tone, audience, writing guide, and visual guide.",
+      "description": "Contains instructions for tone, audience, writing guide, and visual guide.",
+      "priority": "high",
+      "visibility": "public",
+      "metadata": {
+        "topics": [
+          "brand guideline",
+          "tone",
+          "audience",
+          "writing guide",
+          "visual guide"
+        ]
+      },
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "id": "5de0187f-7105-4edc-b58c-85bd3e5b68dd",
+      "folder_id": "45f66b6e-6645-489e-85e7-fb53cbc8d0cb",
+      "title": "Official Campaign Logo",
+      "type": "image",
+      "storage_path": "/assets/logo.png",
+      "summary": "The official logo for the campaign.",
+      "description": "Primary logo image.",
+      "priority": "high",
+      "visibility": "public",
+      "metadata": {
+        "entity_type": "logo",
+        "topics": [
+          "logo"
+        ]
+      },
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "id": "f70cc1e2-e558-464e-9ca4-5de63bd0b7f7",
+      "folder_id": "45f66b6e-6645-489e-85e7-fb53cbc8d0cb",
+      "title": "Candidate Profile Photo",
+      "type": "image",
+      "storage_path": "/assets/candidate.jpg",
+      "summary": "The official candidate and founder photo.",
+      "description": "Candidate profile picture.",
+      "priority": "high",
+      "visibility": "public",
+      "metadata": {
+        "entity": "founder",
+        "topics": [
+          "candidate",
+          "founder"
+        ]
+      },
+      "created_at": "2026-07-02T10:59:22.007Z"
+    },
+    {
+      "folder_id": "af86323f-aa11-4338-9cdf-f652f965ba76",
+      "title": "Indonesian Independence Day 2026 - Generated Draft",
+      "type": "markdown",
+      "storage_path": "https://placehold.co/1024x1024.png?text=Political+Campaign+Image",
+      "summary": "[Generated Content from deepseek/deepseek-v4-pro] Placeholder response for prompt: Task: Write a com...",
+      "description": "[Generated Content from deepseek/deepseek-v4-pro] Placeholder response for prompt: Task: Write a compelling political campaign social media post.\nEvent/Campaign Type: Indonesian Independence Day 2026. \nContext/Prompt: A celebration of national unity and progress.. \nTarget Audience: Indonesian voters.\n\nWorkspace Context (Source of Truth):\nTitle: Brand Guideline\nSummary: The main brand guideline document detailing tone, audience, writing guide, and visual guide.\nDescription: Contains instructions for tone, audience, writing guide, and visual guide.\nTopics: brand guideline, tone, audience, writing guide, visual guide\n\n---\nTitle: Official Campaign Logo\nSummary: The official logo for the campaign.\nDescription: Primary logo image.\nTopics: logo\n\n---\nTitle: Candidate Profile Photo\nSummary: The official candidate and founder photo.\nDescription: Candidate profile picture.\nTopics: candidate, founder\n\n\nInstructions: \nUse ONLY the provided workspace context. Do not hallucinate or invent business information. \nMake the post engaging.",
+      "priority": "normal",
+      "visibility": "private",
+      "metadata": {
+        "type": "generated_campaign"
+      },
+      "id": "7f0bcf4c-287f-48b8-8c5a-3251a84e26ed",
+      "created_at": "2026-07-02T10:59:27.012Z"
+    },
+    {
+      "folder_id": "af86323f-aa11-4338-9cdf-f652f965ba76",
+      "title": "Economic Policy Update - Generated Draft",
+      "type": "markdown",
+      "storage_path": "https://placehold.co/1024x1024.png?text=Political+Campaign+Image",
+      "summary": "[Generated Content from deepseek/deepseek-v4-pro] Placeholder response for prompt: Task: Write a com...",
+      "description": "[Generated Content from deepseek/deepseek-v4-pro] Placeholder response for prompt: Task: Write a compelling political campaign social media post.\nEvent/Campaign Type: Economic Policy Update. \nContext/Prompt: Write an update on the latest economic policy impact in Indonesia.. \nTarget Audience: Indonesian voters.\n\nWorkspace Context (Source of Truth):\nTitle: Brand Guideline\nSummary: The main brand guideline document detailing tone, audience, writing guide, and visual guide.\nDescription: Contains instructions for tone, audience, writing guide, and visual guide.\nTopics: brand guideline, tone, audience, writing guide, visual guide\n\n---\nTitle: Indonesian Independence Day 2026 - Generated Draft\nSummary: [Generated Content from deepseek/deepseek-v4-pro] Placeholder response for prompt: Task: Write a com...\nDescription: [Generated Content from deepseek/deepseek-v4-pro] Placeholder response for prompt: Task: Write a compelling political campaign social media post.\nEvent/Campaign Type: Indonesian Independence Day 2026. \nContext/Prompt: A celebration of national unity and progress.. \nTarget Audience: Indonesian voters.\n\nWorkspace Context (Source of Truth):\nTitle: Brand Guideline\nSummary: The main brand guideline document detailing tone, audience, writing guide, and visual guide.\nDescription: Contains instructions for tone, audience, writing guide, and visual guide.\nTopics: brand guideline, tone, audience, writing guide, visual guide\n\n---\nTitle: Official Campaign Logo\nSummary: The official logo for the campaign.\nDescription: Primary logo image.\nTopics: logo\n\n---\nTitle: Candidate Profile Photo\nSummary: The official candidate and founder photo.\nDescription: Candidate profile picture.\nTopics: candidate, founder\n\n\nInstructions: \nUse ONLY the provided workspace context. Do not hallucinate or invent business information. \nMake the post engaging.\nTopics: None\n\n---\nTitle: Official Campaign Logo\nSummary: The official logo for the campaign.\nDescription: Primary logo image.\nTopics: logo\n\n---\nTitle: Candidate Profile Photo\nSummary: The official candidate and founder photo.\nDescription: Candidate profile picture.\nTopics: candidate, founder\n\n\nInstructions: \nUse ONLY the provided workspace context. Do not hallucinate or invent business information. \nMake the post engaging.",
+      "priority": "normal",
+      "visibility": "private",
+      "metadata": {
+        "type": "generated_campaign"
+      },
+      "id": "83ab9d0a-b0ec-4c1f-9c77-ae0d254ddc2d",
+      "created_at": "2026-07-02T10:59:27.530Z"
+    }
+  ]
+}
