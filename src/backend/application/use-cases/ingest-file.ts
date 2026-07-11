@@ -17,7 +17,7 @@ export class IngestFileUseCase {
     console.log(`[IngestFileUseCase] Ingesting file: ${fileName}`);
 
     // 1. Save file locally (simulating Supabase Storage)
-    const storagePath = await this.fileAdapter.saveFile(fileName, fileBuffer);
+    const storagePath = await this.fileAdapter.saveFile(fileName, fileBuffer, fileType);
 
     // 2. Determine if it's an image
     const isImage = fileType.startsWith('image/');

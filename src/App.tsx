@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { Home } from './pages/Home';
@@ -16,6 +16,13 @@ import { Settings } from './pages/Settings';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('Home');
+  const mainRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTo(0, 0);
+    }
+  }, [activeTab]);
 
   const renderContent = () => {
     switch (activeTab) {
@@ -44,7 +51,7 @@ export default function App() {
 
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <main className="flex-1 md:ml-64 flex flex-col h-screen overflow-y-auto overflow-x-hidden relative z-10 w-full max-w-full">
+      <main ref={mainRef} className="flex-1 md:ml-64 flex flex-col h-screen overflow-y-auto overflow-x-hidden relative z-10 w-full max-w-full">
         <Header activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="flex-1 flex flex-col relative min-h-0">
           {renderContent()}

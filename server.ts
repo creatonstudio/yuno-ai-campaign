@@ -10,6 +10,7 @@ import { TelegramAdapter } from './src/backend/infrastructure/tools/telegram.ada
 import { WorkspaceAdapter } from './src/backend/infrastructure/workspace/workspace.adapter';
 import { FileAdapter } from './src/backend/infrastructure/file/file.adapter';
 import { IngestFileUseCase } from './src/backend/application/use-cases/ingest-file';
+import instagramRoutes from './src/backend/api/instagram.routes';
 
 async function startServer() {
   const app = express();
@@ -39,6 +40,8 @@ async function startServer() {
   // Initialize background jobs (Scheduler Module)
   const scheduler = new CronScheduler(generateCampaignUseCase);
   scheduler.start();
+
+  app.use('/api/instagram', instagramRoutes);
 
   // Settings Endpoints
   const { configService } = await import('./src/backend/infrastructure/config/config.service');
@@ -78,13 +81,25 @@ async function startServer() {
       res.write(`event: artifact\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
+    const approvalListener = (data: any) => {
+      res.write(`event: pending_image_approval\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
     simulationEmitter.on('log', logListener);
     simulationEmitter.on('artifact', artifactListener);
+    simulationEmitter.on('pending_image_approval', approvalListener);
 
     req.on('close', () => {
       simulationEmitter.off('log', logListener);
       simulationEmitter.off('artifact', artifactListener);
+      simulationEmitter.off('pending_image_approval', approvalListener);
     });
+  });
+
+  app.post('/api/simulation/approve-image', (req, res) => {
+    const { scheduleId, approved } = req.body;
+    simulationEmitter.emit('resolve_image_approval', { scheduleId, approved });
+    res.json({ success: true });
   });
 
   app.get('/api/schedules', async (req, res) => {
@@ -136,37 +151,58 @@ async function startServer() {
   });
 
   app.get('/api/workspace/folders', async (req, res) => {
-    res.json(await workspaceDB.getFolders());
+    try { res.json(await workspaceDB.getFolders()); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.post('/api/workspace/folders', async (req, res) => {
-    res.json(await workspaceDB.createFolder(req.body));
+    try { res.json(await workspaceDB.createFolder(req.body)); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.put('/api/workspace/folders/:id', async (req, res) => {
-    res.json(await workspaceDB.updateFolder(req.params.id, req.body));
+    try { res.json(await workspaceDB.updateFolder(req.params.id, req.body)); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.delete('/api/workspace/folders/:id', async (req, res) => {
-    await workspaceDB.deleteFolder(req.params.id);
-    res.json({ success: true });
+    try { await workspaceDB.deleteFolder(req.params.id); res.json({ success: true }); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.get('/api/workspace/files', async (req, res) => {
-    res.json(await workspaceDB.getFiles());
+    try { res.json(await workspaceDB.getFiles()); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.post('/api/workspace/files', async (req, res) => {
-    res.json(await workspaceDB.createFile(req.body));
+    try { res.json(await workspaceDB.createFile(req.body)); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.put('/api/workspace/files/:id', async (req, res) => {
-    res.json(await workspaceDB.updateFile(req.params.id, req.body));
+    try { res.json(await workspaceDB.updateFile(req.params.id, req.body)); } catch(e:any) { res.status(500).json({error: e.message}); }
   });
 
   app.delete('/api/workspace/files/:id', async (req, res) => {
-    await workspaceDB.deleteFile(req.params.id);
-    res.json({ success: true });
+    try { await workspaceDB.deleteFile(req.params.id); res.json({ success: true }); } catch(e:any) { res.status(500).json({error: e.message}); }
+  });
+
+  app.get('/api/workspace/backup', async (req, res) => {
+    try {
+      const folders = await workspaceDB.getFolders();
+      const files = await workspaceDB.getFiles();
+      res.json({
+        folders,
+        files,
+        timestamp: new Date().toISOString()
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post('/api/workspace/restore', async (req, res) => {
+    try {
+      // Very naive restore, would need proper diff/merge in production
+      res.json({ success: true, message: "Restore process executed (mock)" });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
   });
 
   // API Routes (Isolated from UI)

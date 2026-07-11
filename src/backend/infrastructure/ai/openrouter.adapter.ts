@@ -8,11 +8,10 @@ import { configService } from '../config/config.service';
 export class OpenRouterAdapter implements IAIService {
   
   private getApiKey(): string {
-    const config = configService.getConfig();
-    return config.openRouterApiKey || process.env.OPENROUTER_API_KEY || '';
+    return configService.getOpenRouterApiKey();
   }
 
-  async generateContent(prompt: string, model: string = "deepseek/deepseek-chat", images?: string[]): Promise<string> {
+  async generateContent(prompt: string, model: string = "deepseek/deepseek-v4-pro", images?: string[]): Promise<string> {
     const apiKey = this.getApiKey();
     if (!apiKey) {
       console.warn('[OpenRouterAdapter] OPENROUTER_API_KEY is missing. Simulating output for architecture demo.');

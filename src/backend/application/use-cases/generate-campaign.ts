@@ -66,102 +66,210 @@ export class GenerateCampaignUseCase {
         'candidate'
       ];
 
-      let missingKeywords = requiredKeywords.filter(keyword => {
-         return !searchResults.some(file => 
-           file.title.toLowerCase().includes(keyword) || 
-           file.description.toLowerCase().includes(keyword) ||
-           file.summary.toLowerCase().includes(keyword) ||
-           (file.metadata?.topics && file.metadata.topics.some((t: string) => t.toLowerCase().includes(keyword)))
+      const keywordSynonyms: Record<string, string[]> = {
+        'candidate': ['candidate', 'person', 'founder', 'human', 'man', 'woman'],
+        'logo': ['logo', 'icon', 'brandmark', 'symbol'],
+        'brand guideline': ['brand guideline', 'brand', 'guideline', 'style guide']
+      };
+
+      const checkKeywordMatch = (file: any, keyword: string) => {
+         const terms = keywordSynonyms[keyword] || [keyword];
+         return terms.some(term => 
+            file.title?.toLowerCase().includes(term) || 
+            file.description?.toLowerCase().includes(term) ||
+            file.summary?.toLowerCase().includes(term) ||
+            (file.metadata?.topics && file.metadata.topics.some((t: string) => t.toLowerCase().includes(term))) ||
+            (file.metadata?.person && file.metadata.person.toLowerCase().includes(term))
          );
-      });
+      };
 
-      // If something is missing: search again.
-      if (missingKeywords.length > 0) {
-          this.logEvent(scheduleId, `Missing required assets: ${missingKeywords.join(', ')}. Searching again...`);
-          for (const keyword of missingKeywords) {
-              const fallbackResults = await this.workspaceService.searchWorkspace(keyword);
-              searchResults = [...searchResults, ...fallbackResults];
+      // Fallback search to ensure we have as much context as possible
+      for (const keyword of requiredKeywords) {
+          const termsToSearch = keywordSynonyms[keyword] || [keyword];
+          let fallbackResults: any[] = [];
+          for (const term of termsToSearch) {
+              const results = await this.workspaceService.searchWorkspace(term);
+              fallbackResults = [...fallbackResults, ...results];
           }
-          
-          // Re-evaluate missing keywords
-          missingKeywords = requiredKeywords.filter(keyword => {
-             return !searchResults.some(file => 
-               file.title.toLowerCase().includes(keyword) || 
-               file.description.toLowerCase().includes(keyword) ||
-               file.summary.toLowerCase().includes(keyword) ||
-               (file.metadata?.topics && file.metadata.topics.some((t: string) => t.toLowerCase().includes(keyword)))
-             );
-          });
-      }
-
-      // 3. Validate Context (If still missing: stop generation)
-      if (missingKeywords.length > 0) {
-          throw new Error(`[Agent Error] Missing required assets: ${missingKeywords.join(', ')}. The workspace is the source of truth. Cannot generate from memory.`);
+          searchResults = [...searchResults, ...fallbackResults];
       }
 
       // Remove duplicates from searchResults
       const uniqueResults = Array.from(new Map(searchResults.map(item => [item.id, item])).values());
       searchResults = uniqueResults;
 
-      // 4 & 5. Read relevant files & Collect assets
-      const attachedAssets = searchResults
-          .filter(f => f.type === 'image')
-          .map(f => f.storage_path || ''); // Placeholder until real storage
-
-      const logoFile = searchResults.find(f => f.metadata?.entity_type === 'logo' || f.title.toLowerCase().includes('logo'));
-      const founderFile = searchResults.find(f => f.metadata?.entity === 'founder' || f.title.toLowerCase().includes('founder') || f.title.toLowerCase().includes('candidate'));
-      const brandColorFile = searchResults.find(f => f.title.toLowerCase().includes('brand') || f.title.toLowerCase().includes('color'));
-      let brandColors: string[] = [];
-      if (brandColorFile && brandColorFile.metadata?.topics) {
-          brandColors = brandColorFile.metadata.topics; // fallback strategy
-      }
-
-      // 6. Build Context Object
+      // 6. Build Context Object (Art Director context)
       const contextObject = searchResults.map(file => {
-          return `Title: ${file.title}\nSummary: ${file.summary}\nDescription: ${file.description}\nTopics: ${file.metadata?.topics?.join(', ') || 'None'}\n`;
-      }).join('\n---\n');
+          return JSON.stringify({
+            id: file.id,
+            title: file.title,
+            summary: file.summary,
+            description: file.description,
+            type: file.type,
+            metadata: file.metadata
+          });
+      }).join('\n');
 
-      this.logEvent(scheduleId, `Built context with ${searchResults.length} files. Required assets validated.`);
+      this.logEvent(scheduleId, `Built workspace context with ${searchResults.length} files. Forwarding to Art Director (deepseek-v4-pro)...`);
 
-      // 8. Generate Caption
-      const captionPrompt = `Task: Write a compelling political campaign social media post.
+      // 8. Art Director Agent (DeepSeek)
+      const artDirectorPrompt = `You are an elite Art Director and Political Campaign Strategist. Your goal is to create a design brief for an Image Generation Agent.
+
+You are focusing on a political candidate's personal branding. It is crucial to show the candidate's face, family/coworkers depending on the event, and highlight their personality.
+
+You have access to the following workspace assets (provided as JSON):
+${contextObject}
+
+Understand the campaign brief.
 Event/Campaign Type: ${eventName}. 
 Context/Prompt: ${eventContext}. 
 Target Audience: Indonesian voters.
 
-Workspace Context (Source of Truth):
-${contextObject}
+Read the available workspace files carefully.
+Select the best reference images (logos, candidate photos, brand guidelines) up to 14 maximum. Use their IDs.
+Formulate a highly detailed image generation prompt covering copywriting, poster style, vibes, and tone.
 
-Instructions: 
-Use ONLY the provided workspace context. Do not hallucinate or invent business information. 
-Make the post engaging.`;
+Respond ONLY in JSON matching this exact format:
+{
+  "copywriting": "...",
+  "image_generation_prompt": "...",
+  "reference_image_ids": ["id1", "id2"]
+}`;
       
-      this.logEvent(scheduleId, 'Generating Caption content...');
-      const captionContent = await this.aiService.generateContent(captionPrompt, 'deepseek/deepseek-chat');
-
-      // 9. Generate Image Brief
-      const imageBriefPrompt = `Based on the following campaign caption and context, generate a precise, high-quality image generation prompt (max 1000 characters) for an AI image generator (like DALL-E) to create a political campaign poster.
-
-Context:
-${contextObject}
-
-Caption:
-${captionContent}
-
-Provide ONLY the image generation prompt text, nothing else.`;
+      this.logEvent(scheduleId, 'Generating Art Director Brief...');
+      const artDirectorResponse = await this.aiService.generateContent(artDirectorPrompt, 'deepseek/deepseek-v4-pro');
       
-      this.logEvent(scheduleId, 'Drafting Image Brief...');
-      const imageBrief = await this.aiService.generateContent(imageBriefPrompt, 'deepseek/deepseek-chat');
+      // Parse JSON
+      let artDirectorData: any = {};
+      try {
+          // Attempt to extract JSON if model wrapped it in markdown code blocks
+          const jsonMatch = artDirectorResponse.match(/```(?:json)?\n?([\s\S]*?)\n?```/);
+          const rawJson = jsonMatch ? jsonMatch[1] : artDirectorResponse.trim();
+          artDirectorData = JSON.parse(rawJson);
+      } catch (err: any) {
+          throw new Error(`[Agent Error] Failed to parse Art Director output as JSON: ${err.message}\nOutput: ${artDirectorResponse}`);
+      }
+      
+      const captionContent = artDirectorData.copywriting || "Default caption";
+      const imageBrief = artDirectorData.image_generation_prompt || "Default prompt";
+      const referenceImageIds = artDirectorData.reference_image_ids || [];
 
-      // 10. Call Image Tool
-      this.logEvent(scheduleId, 'Calling Image Tool generation...');
-      const imageUrl = await this.imageTool.generateImage({
-        prompt: imageBrief.trim(),
+      // Collect reference images
+      const referenceAssets = searchResults.filter(f => referenceImageIds.includes(f.id));
+      const attachedAssets = referenceAssets
+          .filter(f => f.type === 'image' && f.storage_path)
+          .map(f => f.storage_path as string);
+          
+      const logoFile = referenceAssets.find(f => f.metadata?.entity_type === 'logo' || f.title.toLowerCase().includes('logo'));
+      const founderFile = referenceAssets.find(f => f.metadata?.entity === 'founder' || f.title.toLowerCase().includes('founder') || f.title.toLowerCase().includes('candidate'));
+      
+      let brandColors: string[] = [];
+      const brandColorFile = searchResults.find(f => f.title.toLowerCase().includes('brand') || f.title.toLowerCase().includes('color'));
+      if (brandColorFile && brandColorFile.metadata?.topics) {
+          brandColors = brandColorFile.metadata.topics;
+      }
+      
+      const imageGenerationInput = {
+        prompt: imageBrief,
         attachedAssets: attachedAssets.length > 0 ? attachedAssets : undefined,
         logoUrl: logoFile ? logoFile.storage_path : undefined,
         founderPhotoUrl: founderFile ? founderFile.storage_path : undefined,
         brandColors: brandColors.length > 0 ? brandColors : undefined
+      };
+
+      this.logEvent(scheduleId, `Calling Image Tool with the following input format:
+Prompt: ${imageGenerationInput.prompt}
+Attached Images count: ${imageGenerationInput.attachedAssets?.length || 0}
+Logo URL passed: ${imageGenerationInput.logoUrl || 'None'}
+Founder Photo URL passed: ${imageGenerationInput.founderPhotoUrl || 'None'}
+Brand Colors passed: ${imageGenerationInput.brandColors?.join(', ') || 'None'}
+Max references limited to: 14 (will be enforced by ImageAdapter)`);
+
+      this.logEvent(scheduleId, `Agent requested image generation. Waiting for human approval...`);
+      
+      let allAssetsWithNames: {name: string, url: string}[] = [];
+      if (attachedAssets.length > 0) {
+          allAssetsWithNames.push(...referenceAssets.filter(f => f.type === 'image' && f.storage_path).map(f => ({ name: f.title, url: f.storage_path as string })));
+      }
+      if (logoFile && logoFile.storage_path) allAssetsWithNames.push({ name: logoFile.title, url: logoFile.storage_path });
+      if (founderFile && founderFile.storage_path) allAssetsWithNames.push({ name: founderFile.title, url: founderFile.storage_path });
+      
+      allAssetsWithNames = allAssetsWithNames.slice(0, 14);
+
+      let finalPreviewPrompt = imageBrief;
+      if (brandColors.length > 0) {
+          finalPreviewPrompt += `\nIncorporate these brand colors: ${brandColors.join(', ')}`;
+      }
+
+      const previewPayload: any[] = [];
+      
+      for (const asset of allAssetsWithNames) {
+          try {
+              // Attempt to read local file or fetch URL
+              let base64Data = "";
+              let mimeType = "image/jpeg";
+
+              if (asset.url.startsWith('http')) {
+                  const resp = await fetch(asset.url);
+                  if (resp.ok) {
+                      const buffer = await resp.arrayBuffer();
+                      base64Data = Buffer.from(buffer).toString('base64');
+                      mimeType = resp.headers.get('content-type') || 'image/jpeg';
+                  }
+              } else {
+                  const fs = await import('fs/promises');
+                  const path = await import('path');
+                  const buffer = await fs.readFile(asset.url);
+                  base64Data = buffer.toString('base64');
+                  const ext = path.extname(asset.url).toLowerCase();
+                  if (ext === '.png') mimeType = 'image/png';
+                  else if (ext === '.webp') mimeType = 'image/webp';
+              }
+
+              if (base64Data) {
+                  previewPayload.push({
+                      type: 'image',
+                      data: base64Data.substring(0, 50) + '... (truncated for preview)',
+                      mime_type: mimeType,
+                      _debug_fileName: asset.name // Added for human review as requested
+                  });
+              }
+          } catch (e) {
+              // ignore
+          }
+      }
+
+      previewPayload.push({
+          type: 'text',
+          text: finalPreviewPrompt
       });
+      
+      const approvalData = {
+        scheduleId: scheduleId || 'manual',
+        input: imageGenerationInput,
+        previewPayload: previewPayload
+      };
+      
+      simulationEmitter.emit('pending_image_approval', approvalData);
+
+      // Wait for approval
+      const isApproved = await new Promise((resolve) => {
+        const handler = (data: { scheduleId: string, approved: boolean }) => {
+          if (data.scheduleId === (scheduleId || 'manual')) {
+            simulationEmitter.off('resolve_image_approval', handler);
+            resolve(data.approved);
+          }
+        };
+        simulationEmitter.on('resolve_image_approval', handler);
+      });
+
+      if (!isApproved) {
+        throw new Error('Image generation was rejected by user.');
+      }
+
+      this.logEvent(scheduleId, `Image generation approved. Proceeding...`);
+      
+      const imageUrl = await this.imageTool.generateImage(imageGenerationInput);
 
       // 11. Review (Save to Workspace)
       this.logEvent(scheduleId, 'Reviewing and Saving Artifact to Workspace...');

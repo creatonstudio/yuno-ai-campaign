@@ -21,12 +21,6 @@ export class CronScheduler {
 
     this.ready = true;
     console.log('[CronScheduler] Jobs scheduled successfully.');
-    
-    // Simulate first run immediately for prototyping
-    setTimeout(() => {
-      console.log('[CronScheduler] Simulating first immediate run for testing...');
-      this.generateCampaignUseCase.execute().catch(console.error);
-    }, 5000);
   }
 
   isReady() {

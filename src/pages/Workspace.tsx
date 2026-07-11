@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Folder, FolderOpen, FileText, Image as ImageIcon, UploadCloud, File, CheckCircle, Clock, FolderPlus, MoreVertical, Plus, ChevronRight, CornerDownRight, FileType2, Eye, Info } from 'lucide-react';
+import { Folder, FolderOpen, FileText, Image as ImageIcon, UploadCloud, File, CheckCircle, Clock, FolderPlus, MoreVertical, Plus, ChevronRight, CornerDownRight, FileType2, Eye, Info, Trash2 } from 'lucide-react';
 import Markdown from 'react-markdown';
 
 interface WorkspaceFolder {
@@ -72,6 +72,44 @@ export function Workspace() {
       fetchData();
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const deleteFolder = async (folderId: string) => {
+    try {
+      await fetch(`/api/workspace/folders/${folderId}`, { method: 'DELETE' });
+      if (activeFolderId === folderId) setActiveFolderId(null);
+      fetchData();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const deleteFile = async (fileId: string) => {
+    try {
+      await fetch(`/api/workspace/files/${fileId}`, { method: 'DELETE' });
+      if (activeFileId === fileId) setActiveFileId(null);
+      fetchData();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const [savingFileId, setSavingFileId] = useState<string | null>(null);
+
+  const updateFileMetadata = async (fileId: string, updates: any) => {
+    setSavingFileId(fileId);
+    try {
+      await fetch(`/api/workspace/files/${fileId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+      });
+      await fetchData();
+    } catch (e) {
+      console.error('Failed to update file metadata', e);
+    } finally {
+      setTimeout(() => setSavingFileId(null), 1000);
     }
   };
 
@@ -196,8 +234,8 @@ export function Workspace() {
                  <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center border border-white/10 text-on-surface-variant group-hover:text-primary transition-colors">
                    <Folder size={20} />
                  </div>
-                 <button className="text-on-surface-variant opacity-0 group-hover:opacity-100 transition-opacity">
-                   <MoreVertical size={18} />
+                 <button onClick={(e) => { e.stopPropagation(); deleteFolder(folder.id); }} className="text-on-surface-variant hover:text-error opacity-0 group-hover:opacity-100 transition-opacity">
+                   <Trash2 size={16} />
                  </button>
                </div>
                <div>
@@ -218,8 +256,8 @@ export function Workspace() {
                 <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
                   {getFileIcon(file.type)}
                 </div>
-                <button className="text-on-surface-variant opacity-0 group-hover:opacity-100 transition-opacity">
-                  <MoreVertical size={18} />
+                <button onClick={(e) => { e.stopPropagation(); deleteFile(file.id); }} className="text-on-surface-variant hover:text-error opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Trash2 size={16} />
                 </button>
               </div>
               <div>
@@ -307,22 +345,37 @@ export function Workspace() {
               }
 
               return (
-                <>
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  const formData = new FormData(e.currentTarget);
+                  updateFileMetadata(file.id, {
+                    title: formData.get('title'),
+                    summary: formData.get('summary'),
+                    description: formData.get('description'),
+                    priority: formData.get('priority'),
+                    metadata: {
+                      ...meta,
+                      topics: (formData.get('topics') as string)?.split(',').map(t => t.trim()).filter(Boolean) || [],
+                      entity: formData.get('entity')
+                    }
+                  });
+                }} className="space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Title</label>
-                    <input type="text" className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={file.title} />
+                    <input name="title" type="text" className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={file.title} />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Summary</label>
-                    <textarea className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface min-h-[60px]" defaultValue={file.summary || meta.summary} />
+                    <textarea name="summary" className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface min-h-[60px]" defaultValue={file.summary || meta.summary} />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Description</label>
-                    <textarea className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface min-h-[80px]" defaultValue={file.description || meta.description} />
+                    <textarea name="description" className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface min-h-[80px]" defaultValue={file.description || meta.description} />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Topics</label>
-                    <div className="flex flex-wrap gap-1">
+                    <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Topics (comma separated)</label>
+                    <input name="topics" type="text" className="w-full bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={(meta.topics || []).join(', ')} />
+                    <div className="flex flex-wrap gap-1 mt-2">
                        {(meta.topics || []).map((t: string, i: number) => (
                          <span key={i} className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded-full">{t}</span>
                        ))}
@@ -331,14 +384,14 @@ export function Workspace() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface-variant mb-1 uppercase tracking-wider">Entity & Priority</label>
                     <div className="flex gap-2">
-                       <input type="text" className="w-1/2 bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={meta.entity || ''} placeholder="Entity" />
-                       <input type="text" className="w-1/2 bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={file.priority || meta.priority || ''} placeholder="Priority" />
+                       <input name="entity" type="text" className="w-1/2 bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={meta.entity || ''} placeholder="Entity" />
+                       <input name="priority" type="text" className="w-1/2 bg-surface-variant/50 border border-white/10 rounded px-3 py-1.5 text-sm text-on-surface" defaultValue={file.priority || meta.priority || ''} placeholder="Priority" />
                     </div>
                   </div>
-                  <button className="w-full bg-primary/20 text-primary hover:bg-primary/30 transition-colors py-2 rounded-lg text-sm font-bold mt-4">
-                    Save Changes
+                  <button type="submit" disabled={savingFileId === file.id} className="w-full bg-primary/20 text-primary hover:bg-primary/30 transition-colors py-2 rounded-lg text-sm font-bold mt-4 disabled:opacity-50">
+                    {savingFileId === file.id ? 'Saved!' : 'Save Changes'}
                   </button>
-                </>
+                </form>
               );
             })()}
           </div>

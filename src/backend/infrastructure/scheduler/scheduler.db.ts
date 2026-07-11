@@ -1,5 +1,4 @@
-import fs from 'fs/promises';
-import path from 'path';
+import { supabase } from '../db/supabase';
 
 export interface CampaignSchedule {
   id: string;
@@ -14,63 +13,55 @@ export interface CampaignSchedule {
 }
 
 export class SchedulerDB {
-  private dbPath = path.join(process.cwd(), 'scheduler.db.json');
-  private data: { schedules: CampaignSchedule[] } = { schedules: [] };
-
-  constructor() {
-    this.init().catch(console.error);
-  }
-
-  private async init() {
-    try {
-      const fileData = await fs.readFile(this.dbPath, 'utf-8');
-      this.data = JSON.parse(fileData);
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        // Init empty
-        this.data.schedules = [];
-        await this.save();
-      } else {
-        console.error('[SchedulerDB] Error loading DB:', error);
-      }
-    }
-  }
-
-  private async save() {
-    await fs.writeFile(this.dbPath, JSON.stringify(this.data, null, 2));
-  }
-
   async getSchedules(): Promise<CampaignSchedule[]> {
-    return this.data.schedules;
+    if (!supabase) return [];
+    const { data, error } = await supabase.from('campaign_schedules').select('*').order('created_at', { ascending: false });
+    if (error) {
+       console.error('[SchedulerDB] Error loading DB:', error);
+       return [];
+    }
+    return (data || []).map(this.mapFromDB);
   }
 
-  async createSchedule(schedule: Omit<CampaignSchedule, 'id' | 'createdAt'>): Promise<CampaignSchedule> {
-    const newSchedule: CampaignSchedule = {
-      ...schedule,
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    };
-    this.data.schedules.push(newSchedule);
-    await this.save();
-    return newSchedule;
+  async createSchedule(schedule: Omit<CampaignSchedule, 'id' | 'created_at'>): Promise<CampaignSchedule> {
+    if (!supabase) throw new Error("Supabase is not configured");
+    const dbSchedule = this.mapToDB({ ...schedule, workspace_id: '00000000-0000-4000-8000-000000000001' });
+    const { data, error } = await supabase.from('campaign_schedules').insert([dbSchedule]).select().single();
+    if (error) throw error;
+    return this.mapFromDB(data);
   }
 
   async updateSchedule(id: string, updates: Partial<CampaignSchedule>): Promise<CampaignSchedule | null> {
-    const index = this.data.schedules.findIndex(s => s.id === id);
-    if (index === -1) return null;
-    this.data.schedules[index] = { ...this.data.schedules[index], ...updates };
-    await this.save();
-    return this.data.schedules[index];
+    if (!supabase) return null;
+    const { data, error } = await supabase.from('campaign_schedules').update(this.mapToDB(updates)).eq('id', id).select().single();
+    if (error) throw error;
+    return this.mapFromDB(data);
   }
 
   async deleteSchedule(id: string): Promise<boolean> {
-    const initialLen = this.data.schedules.length;
-    this.data.schedules = this.data.schedules.filter(s => s.id !== id);
-    if (this.data.schedules.length !== initialLen) {
-      await this.save();
-      return true;
-    }
-    return false;
+    if (!supabase) return false;
+    const { error } = await supabase.from('campaign_schedules').delete().eq('id', id);
+    if (error) throw error;
+    return true;
+  }
+  
+  private mapFromDB(data: any): CampaignSchedule {
+     return {
+         ...data,
+         campaignType: data.campaign_type,
+         workspaceId: data.workspace_id,
+         createdAt: data.created_at,
+         lastRunAt: data.last_run_at
+     };
+  }
+  
+  private mapToDB(data: any): any {
+      const result: any = { ...data };
+      if (data.campaignType !== undefined) { result.campaign_type = data.campaignType; delete result.campaignType; }
+      if (data.workspaceId !== undefined) { result.workspace_id = data.workspaceId; delete result.workspaceId; }
+      if (data.createdAt !== undefined) { result.created_at = data.createdAt; delete result.createdAt; }
+      if (data.lastRunAt !== undefined) { result.last_run_at = data.lastRunAt; delete result.lastRunAt; }
+      return result;
   }
 }
 

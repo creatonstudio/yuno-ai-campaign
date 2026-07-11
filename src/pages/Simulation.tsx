@@ -35,6 +35,7 @@ export function Simulation() {
   const [simulating, setSimulating] = useState<string | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [activeArtifact, setActiveArtifact] = useState<any>(null);
+  const [pendingApproval, setPendingApproval] = useState<any>(null);
   
   const [currentStep, setCurrentStep] = useState(-1);
   const terminalEndRef = useRef<HTMLDivElement>(null);
@@ -108,10 +109,32 @@ export function Simulation() {
       activeRunRef.current.artifact = data.artifact;
     });
 
+    eventSource.addEventListener('pending_image_approval', (event) => {
+      const data = JSON.parse(event.data);
+      setPendingApproval(data);
+    });
+
     return () => {
       eventSource.close();
     };
   }, []);
+
+  const handleApproveImage = async (approved: boolean) => {
+    if (!pendingApproval) return;
+    try {
+      await fetch('/api/simulation/approve-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scheduleId: pendingApproval.scheduleId,
+          approved
+        })
+      });
+      setPendingApproval(null);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   useEffect(() => {
     if (terminalEndRef.current) {
@@ -326,8 +349,8 @@ export function Simulation() {
                     <div className="flex justify-between items-start mb-2">
                       <h4 className="font-bold text-primary">{schedule.campaignType}</h4>
                       <div className="flex gap-2">
-                         <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded uppercase">{schedule.repeat}</span>
-                         <span className="text-[10px] bg-white/10 text-on-surface-variant px-2 py-0.5 rounded">{schedule.date} {schedule.time}</span>
+                        <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded uppercase">{schedule.repeat}</span>
+                        <span className="text-[10px] bg-white/10 text-on-surface-variant px-2 py-0.5 rounded">{schedule.date} {schedule.time}</span>
                       </div>
                     </div>
                     <p className="text-xs text-on-surface-variant mb-4 line-clamp-2">{schedule.prompt}</p>
@@ -341,6 +364,42 @@ export function Simulation() {
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Image Approval Modal Overlay */}
+      {pendingApproval && (
+        <div className="absolute inset-0 bg-background/90 backdrop-blur-md z-[60] flex items-center justify-center p-6">
+          <div className="glass-panel p-6 rounded-2xl w-full max-w-4xl border border-white/10 shadow-2xl relative bg-surface-container flex flex-col max-h-[90vh]">
+            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2 shrink-0">
+              <Wand2 className="text-primary" size={24} />
+              Confirm Image Generation API Payload
+            </h3>
+            
+            <div className="space-y-4 overflow-y-auto pr-2 flex-1 min-h-0 text-sm">
+               <div className="bg-black/30 p-4 rounded-lg border border-white/5 overflow-x-auto">
+                 <p className="text-on-surface-variant text-xs mb-3 italic">This is the exact multimodal payload that will be sent to the Image Generation Agent:</p>
+                 <pre className="text-white/90 font-mono text-[11px] whitespace-pre-wrap leading-relaxed">
+{JSON.stringify(pendingApproval.previewPayload, null, 2)}
+                 </pre>
+               </div>
+            </div>
+            
+            <div className="flex gap-4 mt-6 shrink-0 pt-4 border-t border-white/10">
+              <button 
+                onClick={() => handleApproveImage(false)}
+                className="flex-1 bg-error/10 hover:bg-error/20 text-error font-bold text-sm py-3 rounded-lg transition-colors"
+              >
+                Reject & Abort
+              </button>
+              <button 
+                onClick={() => handleApproveImage(true)}
+                className="flex-1 bg-primary text-background font-bold text-sm py-3 rounded-lg transition-colors hover:bg-primary/90 shadow-[0_0_15px_rgba(var(--primary),0.3)]"
+              >
+                Approve & Generate Image
+              </button>
             </div>
           </div>
         </div>

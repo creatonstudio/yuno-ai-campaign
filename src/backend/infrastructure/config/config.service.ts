@@ -2,23 +2,13 @@ import fs from 'fs/promises';
 import path from 'path';
 
 export interface AppConfig {
-  openRouterApiKey: string;
   openRouterImageModel?: string;
-  telegramBotToken: string;
-  telegramChatId: string;
-  supabaseUrl?: string;
-  supabaseAnonKey?: string;
 }
 
 export class ConfigService {
   private configPath = path.join(process.cwd(), 'settings.json');
   private config: AppConfig = {
-    openRouterApiKey: process.env.OPENROUTER_API_KEY || '',
-    openRouterImageModel: process.env.OPENROUTER_IMAGE_MODEL || 'openai/gpt-image-2',
-    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
-    telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
-    supabaseUrl: process.env.SUPABASE_URL || '',
-    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || '',
+    openRouterImageModel: process.env.OPENROUTER_IMAGE_MODEL || 'gemini-3.1-flash-image',
   };
 
   constructor() {
@@ -44,6 +34,26 @@ export class ConfigService {
 
   getConfig(): AppConfig {
     return this.config;
+  }
+
+  getOpenRouterApiKey(): string {
+    return process.env.OPENROUTER_API_KEY || '';
+  }
+
+  getTelegramBotToken(): string {
+    return process.env.TELEGRAM_BOT_TOKEN || '';
+  }
+
+  getTelegramChatId(): string {
+    return process.env.TELEGRAM_CHAT_ID || '';
+  }
+
+  getSupabaseUrl(): string {
+    return process.env.SUPABASE_URL || '';
+  }
+
+  getSupabaseKey(): string {
+    return process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   }
 }
 

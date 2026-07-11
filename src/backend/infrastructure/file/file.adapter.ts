@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { supabase } from '../db/supabase';
 
 /**
  * Infrastructure implementation of the File module.
@@ -20,7 +21,21 @@ export class FileAdapter {
     }
   }
 
-  async saveFile(fileName: string, data: Buffer): Promise<string> {
+  async saveFile(fileName: string, data: Buffer, mimeType: string = 'application/octet-stream'): Promise<string> {
+    if (supabase) {
+       const uniqueFileName = `${Date.now()}-${fileName}`;
+       const { data: uploadData, error } = await supabase.storage
+          .from('workspace-assets')
+          .upload(uniqueFileName, data, { contentType: mimeType });
+          
+       if (error) {
+          console.error('[FileAdapter] Error uploading to Supabase Storage:', error);
+       } else {
+          const { data: publicUrlData } = supabase.storage.from('workspace-assets').getPublicUrl(uniqueFileName);
+          return publicUrlData.publicUrl;
+       }
+    }
+    
     const filePath = path.join(this.storageDir, fileName);
     await fs.writeFile(filePath, data);
     return filePath;
@@ -33,6 +48,9 @@ export class FileAdapter {
     }
     const arrayBuffer = await response.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    return this.saveFile(fileName, buffer);
+    
+    // Attempt to determine MIME type from response headers
+    const contentType = response.headers.get('content-type') || 'image/png';
+    return this.saveFile(fileName, buffer, contentType);
   }
 }

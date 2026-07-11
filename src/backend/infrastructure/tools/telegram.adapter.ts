@@ -7,9 +7,8 @@ import { configService } from '../config/config.service';
 export class TelegramAdapter implements IMessagingTool {
   
   private getConfig() {
-    const config = configService.getConfig();
-    const botToken = config.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || '';
-    const chatId = config.telegramChatId || process.env.TELEGRAM_CHAT_ID || '';
+    const botToken = configService.getTelegramBotToken();
+    const chatId = configService.getTelegramChatId();
     return { botToken, chatId, baseUrl: botToken ? `https://api.telegram.org/bot${botToken}` : '' };
   }
 
